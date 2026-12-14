@@ -117,11 +117,7 @@ llm-project/
 ├── web/                index.html, src/*.ts, vite.config.ts, nginx.conf, Dockerfile
 ├── docker-compose.yml  the 4 services, 1 network, 1 volume
 ├── .env.example        copy to .env
-├── docs/               step-by-step guides (local run, Docker run)
-├── screenshots/        real terminal screenshots used in the slides (raw/ holds the text output)
-├── slides/             the lecture deck (week1-local-vs-docker.pptx) and its generator
-├── tools/termshot.py   draws the terminal screenshots with the red boxes
-└── TEACHER-DEMO.md     what to type and say during the live demo
+
 ```
 
 ## Troubleshooting
