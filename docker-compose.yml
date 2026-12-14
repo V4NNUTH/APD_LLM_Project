@@ -1,0 +1,66 @@
+# One file that describes the whole system: 4 services, 1 network, 1 volume.
+# Start everything:   docker compose up -d --build
+# Stop everything:    docker compose down
+
+name: llm-project
+
+services:
+  # PostgreSQL database. Data lives in the "pgdata" volume, so it survives restarts.
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-llm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+      POSTGRES_DB: ${POSTGRES_DB:-llm}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    # No "ports:" on purpose: only other containers can reach the database.
+
+  # TinyGPT model service
+  model:
+    build: ./model
+    environment:
+      TORCH_THREADS: ${TORCH_THREADS:-4}   # CPU threads for PyTorch
+    ports:
+      - "127.0.0.1:${MODEL_PORT:-8001}:8001"
+    restart: unless-stopped
+
+  # FastAPI backend: calls the model, saves to the database
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-llm}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-llm}
+      MODEL_URL: http://model:8001      # "model" = service name, not localhost
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+    depends_on:
+      db:
+        condition: service_healthy
+      model:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  # Web page (TypeScript build served by nginx). The only service users open.
+  web:
+    build: ./web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  pgdata:
